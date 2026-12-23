@@ -123,7 +123,7 @@ export const useStore = create<Store>((set) => ({
 
   mode: 'design',
   showRoof: false,
-  showLabels: true,
+  showLabels: typeof window === 'undefined' || window.innerWidth > 760, // cleaner 3D view on phones
   showFurniture: true,
   visibleFloors: 9,
   sunHour: 9,

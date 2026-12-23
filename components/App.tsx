@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import { inr, lakh } from '@/lib/cost';
 import { roomArea } from '@/lib/layout';
 import { useStore, ViewMode } from '@/lib/store';
@@ -34,6 +35,8 @@ const ROOM_TIPS: Record<string, string> = {
 
 export default function App() {
   const d = useDesign();
+  const [big, setBig] = useState(false);
+  const [more, setMore] = useState(false);
   const s = useStore();
   const m = d.model;
   const sel = s.selectedRoom ? m.floors.flatMap((f) => f.rooms).find((r) => r.id === s.selectedRoom) : null;
@@ -50,7 +53,7 @@ export default function App() {
   const modes: { v: ViewMode; l: string }[] = [{ v: 'design', l: 'Design' }, { v: 'structure', l: 'Structure' }, { v: 'mep', l: 'MEP' }];
 
   return (
-    <div className="app">
+    <div className={`app${big ? ' view-big' : ''}${more ? ' tools-open' : ''}`}>
       <header className="top">
         <div className="brand">
           <span className="logo">▲</span>
@@ -88,7 +91,9 @@ export default function App() {
 
       <main className="view">
         <Scene d={d} />
+        <button type="button" className="fab expand" onClick={() => setBig(!big)} aria-label={big ? 'Show panel' : 'Enlarge 3D view'}>{big ? '⌄ Panel' : '⤢ 3D'}</button>
         <div className="toolbar">
+          <button type="button" className="more-btn" onClick={() => setMore(!more)} aria-label="More view options">{more ? '✕' : '⋯'}</button>
           <div className="seg">
             {modes.map((o) => <button key={o.v} type="button" className={s.mode === o.v ? 'on' : ''} onClick={() => s.set({ mode: o.v })}>{o.l}</button>)}
           </div>
@@ -122,10 +127,10 @@ export default function App() {
               ))}
             </div>
           )}
-          <label className="tog"><input type="checkbox" checked={s.cutWalls} onChange={(e) => s.set({ cutWalls: e.target.checked })} /> Cut walls</label>
-          <label className="tog"><input type="checkbox" checked={s.showLabels} onChange={(e) => s.set({ showLabels: e.target.checked })} /> Labels</label>
-          <label className="tog"><input type="checkbox" checked={s.showFurniture} onChange={(e) => s.set({ showFurniture: e.target.checked })} /> Furniture</label>
-          <label className="tog sun">☀ {String(Math.floor(s.sunHour)).padStart(2, '0')}:{s.sunHour % 1 ? '30' : '00'}
+          <label className="tog opt"><input type="checkbox" checked={s.cutWalls} onChange={(e) => s.set({ cutWalls: e.target.checked })} /> Cut walls</label>
+          <label className="tog opt"><input type="checkbox" checked={s.showLabels} onChange={(e) => s.set({ showLabels: e.target.checked })} /> Labels</label>
+          <label className="tog opt"><input type="checkbox" checked={s.showFurniture} onChange={(e) => s.set({ showFurniture: e.target.checked })} /> Furniture</label>
+          <label className="tog sun opt">☀ {String(Math.floor(s.sunHour)).padStart(2, '0')}:{s.sunHour % 1 ? '30' : '00'}
             <input type="range" min={6} max={18} step={0.5} value={s.sunHour} onChange={(e) => s.set({ sunHour: +e.target.value })} />
           </label>
         </div>
