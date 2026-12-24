@@ -6,6 +6,7 @@ import { Facing } from './types';
 export type ViewMode = 'design' | 'structure' | 'mep';
 export type HomeStyle = 'modern' | 'kerala' | 'contemporary';
 export type PlanVariant = 'A' | 'B' | 'C';
+export type BhkMode = 'auto' | '1' | '2';
 export type MepLayer = 'all' | 'electrical' | 'plumbing';
 export interface Focus { room: string | null; view: 'overview' | 'top' | 'inside'; nonce: number }
 
@@ -45,6 +46,7 @@ export interface Inputs {
   facing: Facing;
   floors: number;
   variant: PlanVariant;
+  bhk: BhkMode;
   homeStyle: HomeStyle;
   autoSetbacks: boolean;
   setbacks: { front: number; rear: number; side: number };
@@ -85,6 +87,7 @@ export const useStore = create<Store>((set) => ({
   facing: 'East',
   floors: 2,
   variant: 'A',
+  bhk: 'auto',
   homeStyle: 'modern',
   autoSetbacks: true,
   setbacks: { front: 6, rear: 3, side: 2.5 },

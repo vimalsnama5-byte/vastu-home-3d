@@ -5,7 +5,7 @@ import {
   MAIN_DOOR, MASONRY, PAINT, SOIL, SPEC_LEVELS, WALL_COLORS, WINDOWS, Rates,
 } from '@/lib/catalog';
 import { compareSizes, Design, inr, kitchenRun, lakh } from '@/lib/cost';
-import { autoSetbacks, mainRect, PLAN_VARIANTS, roomArea } from '@/lib/layout';
+import { autoSetbacks, BHK_MODES, mainRect, PLAN_VARIANTS, roomArea } from '@/lib/layout';
 import { CENT_PRESETS, CENT_SQFT, useStore } from '@/lib/store';
 import { useInputs } from '@/lib/useDesign';
 import type { Facing } from '@/lib/types';
@@ -59,16 +59,32 @@ export function PlotPanel({ d }: { d: Design }) {
         </div>
       </Section>
 
+      <Section title="Bedrooms (BHK)">
+        <div className="bhk-pick">
+          {BHK_MODES.map((b) => (
+            <button key={b.id} type="button" className={s.bhk === b.id ? 'on' : ''} onClick={() => s.set({ bhk: b.id, focus: { room: null, view: 'overview', nonce: s.focus.nonce + 1 } })}>
+              <b>{b.name}</b>
+              <small>{b.desc}</small>
+            </button>
+          ))}
+        </div>
+        <p className="muted">
+          {s.bhk === 'auto'
+            ? 'Auto fits as many bedrooms as the plot allows; larger bedrooms get attached toilets.'
+            : `Compact ${s.bhk} BHK: living, dining, kitchen (SE) and ${s.bhk === '1' ? 'a master bedroom' : 'two bedrooms'} – every bedroom with its own attached bathroom.${s.floors > 1 ? ' With more floors, each floor becomes a separate rental unit.' : ''}`}
+        </p>
+      </Section>
+
       <Section title="Floor plan variant">
         <div className="cards">
           {PLAN_VARIANTS.map((v) => (
-            <button key={v.id} type="button" className={s.variant === v.id ? 'on' : ''} onClick={() => s.set({ variant: v.id })}>
+            <button key={v.id} type="button" disabled={s.bhk !== 'auto'} className={s.variant === v.id && s.bhk === 'auto' ? 'on' : ''} onClick={() => s.set({ variant: v.id })}>
               <b>{v.name}</b>
               <small>{v.desc}</small>
             </button>
           ))}
         </div>
-        <p className="muted">Every variant also gets a front sit-out (porch) and, on G+1 and above, a projected front balcony plus the inner balcony upstairs.</p>
+        <p className="muted">{s.bhk !== 'auto' ? 'Plan variants apply in Auto BHK mode. ' : ''}Every variant also gets a front sit-out (porch) and, on G+1 and above, a projected front balcony plus the inner balcony upstairs.</p>
       </Section>
 
       <Section title="Home facing (road side)">

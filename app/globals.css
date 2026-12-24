@@ -299,3 +299,12 @@ h4.sub { margin: 12px 0 2px; font-size: 11px; text-transform: uppercase; letter-
   .side-body { overflow-x: hidden; }
   .tbl td { overflow-wrap: anywhere; }
 }
+
+/* BHK picker */
+.bhk-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.bhk-pick button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 8px 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.bhk-pick button b { font-size: 14px; }
+.bhk-pick button small { color: var(--muted); font-size: 10.5px; line-height: 1.25; }
+.bhk-pick button.on { border-color: var(--brand); background: #fdf4ee; box-shadow: 0 0 0 1px var(--brand); }
+.bhk-pick button.on b { color: var(--brand); }
+.cards button:disabled { opacity: .45; cursor: not-allowed; }

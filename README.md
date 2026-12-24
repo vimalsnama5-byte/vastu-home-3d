@@ -44,3 +44,11 @@ Live: https://vimalsnama5-byte.github.io/vastu-home-3d/
 
 Every push to `main` builds a static export (`output: 'export'`) and deploys it to GitHub Pages via
 `.github/workflows/deploy.yml`. The workflow sets `BASE_PATH=/<repo-name>`; locally it is empty, so `npm run dev` works as before.
+
+## BHK modes
+
+Plot & Vastu → **Bedrooms (BHK)**: `Auto` fits as many bedrooms as the plot allows (plan variants A/B/C apply).
+`1 BHK` and `2 BHK` build compact Vastu plans where **every bedroom has its own attached bathroom**
+(5'×8', 4.5'×7' or 4'×6', sized to the room). The grid bands are sized from what each room needs, so small plots still get usable bedrooms.
+With G+1 or more, each floor becomes a separate rental unit with its own kitchen and a shared stair.
+Comfortable from about 1.5 cent (1 BHK) and 2 cent (2 BHK); below that the app warns and turns undersized rooms into Study / Store.

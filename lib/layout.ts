@@ -73,6 +73,60 @@ const GROUND_C: Record<Facing, Tbl> = {
   South: [['K', 'D', 'D'], ['U', 'D', 'D'], ['B1', 'L', 'B2']],
 };
 
+// ---- fixed BHK plans: every bedroom gets its own attached bathroom.
+// Cells sharing a code merge into one rectangle. W = utility / store. Same table on every floor
+// (stair cell must line up); upper floors become independent rental units with their own kitchen.
+export type BhkMode = 'auto' | '1' | '2';
+const BHK1: Record<Facing, Tbl> = {
+  East: [['W', 'D', 'L'], ['B1', 'D', 'L'], ['B1', 'D', 'K']],
+  North: [['W', 'L', 'L'], ['D', 'D', 'D'], ['B1', 'B1', 'K']],
+  West: [['W', 'D', 'D'], ['L', 'D', 'D'], ['B1', 'B1', 'K']],
+  South: [['W', 'D', 'D'], ['B1', 'D', 'D'], ['B1', 'L', 'K']],
+};
+const BHK1_STAIR: Record<Facing, Tbl> = {
+  East: [['U', 'D', 'L'], ['B1', 'D', 'L'], ['B1', 'D', 'K']],
+  North: [['U', 'L', 'L'], ['D', 'D', 'D'], ['B1', 'B1', 'K']],
+  West: [['U', 'D', 'D'], ['L', 'D', 'D'], ['B1', 'B1', 'K']],
+  South: [['U', 'D', 'D'], ['B1', 'D', 'D'], ['B1', 'L', 'K']],
+};
+const BHK2: Record<Facing, Tbl> = {
+  East: [['B2', 'B2', 'L'], ['D', 'D', 'L'], ['B1', 'B1', 'K']],
+  North: [['B2', 'L', 'L'], ['B2', 'D', 'D'], ['B1', 'B1', 'K']],
+  West: [['B2', 'B2', 'D'], ['L', 'L', 'D'], ['B1', 'B1', 'K']],
+  South: [['B2', 'B2', 'D'], ['B1', 'L', 'D'], ['B1', 'L', 'K']],
+};
+const BHK2_STAIR: Record<Facing, Tbl> = {
+  East: [['B2', 'B2', 'L'], ['U', 'D', 'L'], ['B1', 'B1', 'K']],
+  North: [['B2', 'L', 'L'], ['B2', 'D', 'D'], ['B1', 'U', 'K']],
+  West: [['B2', 'B2', 'D'], ['L', 'L', 'D'], ['B1', 'U', 'K']],
+  South: [['B2', 'B2', 'D'], ['U', 'L', 'D'], ['B1', 'L', 'K']],
+};
+// preferred clear size (ft) of each room code along one axis, used to size grid bands
+const NEED: Record<string, number> = { B1: 11, B2: 10.5, M: 11, K: 7.5, L: 10, D: 8, U: 7.5, W: 5, F: 8, O: 5 };
+/** Grid whose bands are proportional to what the rooms in them need (bedrooms get room for an attached bath). */
+function makeGridFor(fp: Rect, tbl: Tbl): Grid {
+  const span = (code: string, axis: 'r' | 'c') => {
+    const idx = new Set<number>();
+    tbl.forEach((row, ri) => row.forEach((c, ci) => { if (c === code) idx.add(axis === 'r' ? ri : ci); }));
+    return idx.size;
+  };
+  const bands = (axis: 'r' | 'c', a: number, b: number) => {
+    const need = [0, 1, 2].map((k) => {
+      const codes = axis === 'c' ? tbl.map((row) => row[k]) : tbl[k];
+      return Math.max(4, ...codes.map((c) => (NEED[c] ?? 8) / span(c, axis)));
+    });
+    const tot = need.reduce((x, y) => x + y, 0), len = b - a;
+    const l1 = r2(a + (need[0] / tot) * len), l2 = r2(a + ((need[0] + need[1]) / tot) * len);
+    return [a, l1, l2, b];
+  };
+  return { xs: bands('c', fp.x0, fp.x1), zs: bands('r', fp.z0, fp.z1) };
+}
+export const BHK_MODES: { id: BhkMode; name: string; desc: string }[] = [
+  { id: 'auto', name: 'Auto', desc: 'Max bedrooms the plot allows' },
+  { id: '1', name: '1 BHK', desc: '1 bedroom + attached bath' },
+  { id: '2', name: '2 BHK', desc: '2 bedrooms, both with attached bath' },
+];
+
 export type PlanVariant = 'A' | 'B' | 'C';
 export const PLAN_VARIANTS: { id: PlanVariant; name: string; desc: string }[] = [
   { id: 'A', name: 'Plan A · Classic', desc: 'Kitchen SE, master SW, open dining at centre' },
@@ -147,6 +201,7 @@ function codeToRoom(code: string, floor: number, ctx: Ctx, footArea: number): { 
     case 'K': return { type: 'kitchen', name: 'Kitchen' };
     case 'F': return { type: 'lounge', name: 'Family Lounge' };
     case 'O': return { type: 'balcony', name: 'Balcony / Sit-out' };
+    case 'W': return { type: 'utility', name: 'Utility / Store' };
     case 'U':
       if (ctx.floors > 1) return { type: 'stair', name: 'Staircase' };
       if (footArea >= 520) return { type: 'bedroom', name: `Bedroom ${++ctx.bedCounter.n}` };
@@ -216,6 +271,33 @@ function carve(src: Room, w: number, d: number, score: (t: Rect, parent: Rect) =
 function onBoundary(t: Rect, fp: Rect) {
   const e = 0.01;
   return Math.abs(t.x0 - fp.x0) < e || Math.abs(t.x1 - fp.x1) < e || Math.abs(t.z0 - fp.z0) < e || Math.abs(t.z1 - fp.z1) < e;
+}
+
+/** BHK mode: every bedroom gets an attached bathroom; no separate common toilet unless none fits. */
+function addAttachedBaths(rooms: Room[], floor: number, ctx: Ctx) {
+  const score = (t: Rect) => {
+    const c = centre(t);
+    return (ZONE_TOILET_SCORE[zoneOf(c.x, c.z, ctx.fp)] ?? 0) + (onBoundary(t, ctx.fp) ? 4 : -4);
+  };
+  const extra: Room[] = [];
+  for (const room of rooms) {
+    if (room.type !== 'master' && room.type !== 'bedroom') continue;
+    const a = roomArea(room);
+    // bath size follows the bedroom: 5'x8' for large rooms, 4.5'x7', compact 4'x6' for small ones
+    const [bw, bd] = a >= 170 ? [5, 8] : a >= 125 ? [4.5, 7] : [4, 6];
+    const t = carve(room, bw, bd, score) ?? carve(room, 4, 6, score);
+    if (!t) {
+      ctx.warnings.push(`${room.name}: too small for an attached bathroom – choose a bigger plot or 1 BHK.`);
+      continue;
+    }
+    const c = centre(t);
+    extra.push({
+      id: `${room.id}-T`, type: 'toilet', name: `Attached Bath (${room.name.replace(/ \(Suite\)/, '')})`, floor, rects: [t],
+      parent: room.id, zone: zoneOf(c.x, c.z, ctx.fp),
+    });
+  }
+  rooms.push(...extra);
+  if (!rooms.some((r) => r.type === 'toilet')) addToilets(rooms, floor, ctx);
 }
 
 function addToilets(rooms: Room[], floor: number, ctx: Ctx) {
@@ -420,6 +502,7 @@ export interface LayoutInput {
   setbacks: Setbacks;
   floorHeight: number;
   variant?: PlanVariant;
+  bhk?: BhkMode;
 }
 
 export function buildHouse(inp: LayoutInput): HouseModel {
@@ -428,22 +511,31 @@ export function buildHouse(inp: LayoutInput): HouseModel {
   const warnings: string[] = [];
   const fw = fp.x1 - fp.x0, fd = fp.z1 - fp.z0;
   if (fw < 10 || fd < 10) warnings.push('Footprint is very small after setbacks – reduce setbacks or increase plot size.');
-  const grid = makeGrid(fp);
   const footArea = fw * fd;
+  const bhkTbl = inp.bhk && inp.bhk !== 'auto'
+    ? (inp.bhk === '1' ? (inp.floors > 1 ? BHK1_STAIR : BHK1) : inp.floors > 1 ? BHK2_STAIR : BHK2)[inp.facing]
+    : null;
+  const grid = bhkTbl ? makeGridFor(fp, bhkTbl) : makeGrid(fp);
+  if (bhkTbl && footArea < (inp.bhk === '2' ? 520 : 330))
+    warnings.push(`Footprint is ${footArea.toFixed(0)} sqft – a comfortable ${inp.bhk} BHK with attached baths needs about ${inp.bhk === '2' ? 550 : 350} sqft per floor.`);
   const ctx: Ctx = { fp, facing: inp.facing, floors: inp.floors, bedCounter: { n: 0 }, warnings };
   const plinth = 1.5, slab = 0.42, FH = inp.floorHeight;
   const floors: FloorPlan[] = [];
   for (let f = 0; f < inp.floors; f++) {
     const variant = inp.variant ?? 'A';
-    const tbl = f === 0 ? (variant === 'C' ? GROUND_C : GROUND)[inp.facing] : footArea < 650 ? UPPER_COMPACT[inp.facing] : UPPER[inp.facing];
+    const bhk = inp.bhk ?? 'auto';
+    const tbl = bhkTbl ?? (f === 0 ? (variant === 'C' ? GROUND_C : GROUND)[inp.facing] : footArea < 650 ? UPPER_COMPACT[inp.facing] : UPPER[inp.facing]);
     const rooms = tableRooms(tbl, grid, f, ctx, footArea);
-    if (variant === 'B') {
+    if (bhk !== 'auto' && f > 0)
+      for (const r of rooms) if (!['stair', 'master', 'bedroom'].includes(r.type)) r.name = `${r.name} · Unit ${f + 1}`;
+    if (variant === 'B' && !bhkTbl) {
       const cw = grid.xs[2] - grid.xs[1], cd = grid.zs[2] - grid.zs[1];
       if (cw >= 6 && cd >= 6) addCourtyard(rooms, grid, f);
       else if (f === 0) warnings.push('Courtyard skipped – centre cell is smaller than 6 ft; choose a bigger plot for Plan B.');
     }
     if (f === 0) addPooja(rooms, f, ctx);
-    addToilets(rooms, f, ctx);
+    if (bhk !== 'auto') addAttachedBaths(rooms, f, ctx);
+    else addToilets(rooms, f, ctx);
     const walls = buildWalls(rooms, f, ctx);
     floors.push({ index: f, baseY: plinth + f * FH, rooms, walls });
   }
@@ -496,7 +588,14 @@ export function buildHouse(inp: LayoutInput): HouseModel {
       }
     }
   const stairRoom = floors[0]?.rooms.find((r) => r.type === 'stair');
+  if ((inp.bhk ?? 'auto') !== 'auto' && inp.floors > 1)
+    warnings.push(`Each floor is a separate ${inp.bhk} BHK unit (own kitchen) – good for rental income; stair is shared.`);
   const bedrooms = floors.reduce((s, f) => s + f.rooms.filter((r) => (r.type === 'master' || r.type === 'bedroom') && roomArea(r) >= 70).length, 0);
+  if (bhkTbl) {
+    const want = Number(inp.bhk) * inp.floors;
+    if (bedrooms < want)
+      warnings.unshift(`Only ${bedrooms} of ${want} bedrooms fit with attached baths on this plot – the rest became Study / Store. Try a bigger plot, fewer floors or 1 BHK.`);
+  }
   const builtUpSqft = footArea * inp.floors + (stairRoom ? area(stairRoom.rects[0]) : 0);
   const carpetSqft = floors.reduce((s, f) => s + f.rooms.reduce((t, r) => t + roomArea(r), 0), 0) * 0.86;
   return {

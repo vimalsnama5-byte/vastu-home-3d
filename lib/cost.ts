@@ -50,7 +50,7 @@ export function areaSqftOf(i: Pick<Inputs, 'areaUnit' | 'areaValue'>) {
 export function designFor(i: Inputs): Design {
   const areaSqft = areaSqftOf(i);
   const setbacks = i.autoSetbacks ? autoSetbacks(areaSqft) : i.setbacks;
-  const model = buildHouse({ areaSqft, frontage: i.frontage, facing: i.facing, floors: i.floors, setbacks, floorHeight: i.floorHeight, variant: i.variant });
+  const model = buildHouse({ areaSqft, frontage: i.frontage, facing: i.facing, floors: i.floors, setbacks, floorHeight: i.floorHeight, variant: i.variant, bhk: i.bhk });
   const sbc = SOIL.find((s) => s.id === i.soil)!.sbc;
   const structure = buildStructure(model, sbc);
   const elec = buildElectrical(model, i.spec !== 'basic');
